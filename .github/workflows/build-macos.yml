@@ -77,7 +77,7 @@ jobs:
           set -euxo pipefail
           mkdir -p dist/logs
           npm run build --silent | tee dist/logs/tsc.log
-          npx electron-builder --mac dmg zip --arm64 --publish never --log-level debug | tee dist/logs/eb-arm64.log
+          npx electron-builder --mac dmg zip --arm64 --publish never | tee dist/logs/eb-arm64.log
           ls -la dist || true
 
       - name: Upload artifacts (arm64 binaries)
@@ -172,7 +172,7 @@ jobs:
           set -euxo pipefail
           mkdir -p dist/logs
           npm run build --silent | tee dist/logs/tsc.log
-          npx electron-builder --mac dmg zip --x64 --publish never --log-level debug | tee dist/logs/eb-x64.log
+          npx electron-builder --mac dmg zip --x64 --publish never | tee dist/logs/eb-x64.log
           ls -la dist || true
 
       - name: Upload artifacts (x64 binaries)
