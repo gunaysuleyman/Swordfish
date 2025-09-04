@@ -1,0 +1,122 @@
+name: build-macos
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  mac_arm64:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Ant
+        run: brew install ant
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install --no-audit --progress=false
+
+      - name: Build Java runtime via Ant
+        run: ant -noinput
+
+      - name: Ensure macOS icon (.icns)
+        run: |
+          if [ ! -f icons/icon.icns ]; then
+            mkdir -p icons/icon.iconset
+            sips -z 16 16     icons/icon.png --out icons/icon.iconset/icon_16x16.png
+            sips -z 32 32     icons/icon.png --out icons/icon.iconset/icon_16x16@2x.png
+            sips -z 32 32     icons/icon.png --out icons/icon.iconset/icon_32x32.png
+            sips -z 64 64     icons/icon.png --out icons/icon.iconset/icon_32x32@2x.png
+            sips -z 128 128   icons/icon.png --out icons/icon.iconset/icon_128x128.png
+            sips -z 256 256   icons/icon.png --out icons/icon.iconset/icon_128x128@2x.png
+            sips -z 256 256   icons/icon.png --out icons/icon.iconset/icon_256x256.png
+            sips -z 512 512   icons/icon.png --out icons/icon.iconset/icon_256x256@2x.png
+            sips -z 512 512   icons/icon.png --out icons/icon.iconset/icon_512x512.png
+            cp icons/icon.iconset/icon_512x512.png icons/icon.iconset/icon_512x512@2x.png
+            iconutil -c icns icons/icon.iconset -o icons/icon.icns
+          fi
+
+      - name: Build macOS (arm64)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dmg zip --arm64
+
+      - name: Upload artifacts (arm64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: swordfish-mac-arm64
+          path: |
+            dist/*.dmg
+            dist/*.zip
+
+  mac_x64:
+    runs-on: macos-13
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Ant
+        run: brew install ant
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install --no-audit --progress=false
+
+      - name: Build Java runtime via Ant
+        run: ant -noinput
+
+      - name: Ensure macOS icon (.icns)
+        run: |
+          if [ ! -f icons/icon.icns ]; then
+            mkdir -p icons/icon.iconset
+            sips -z 16 16     icons/icon.png --out icons/icon.iconset/icon_16x16.png
+            sips -z 32 32     icons/icon.png --out icons/icon.iconset/icon_16x16@2x.png
+            sips -z 32 32     icons/icon.png --out icons/icon.iconset/icon_32x32.png
+            sips -z 64 64     icons/icon.png --out icons/icon.iconset/icon_32x32@2x.png
+            sips -z 128 128   icons/icon.png --out icons/icon.iconset/icon_128x128.png
+            sips -z 256 256   icons/icon.png --out icons/icon.iconset/icon_128x128@2x.png
+            sips -z 256 256   icons/icon.png --out icons/icon.iconset/icon_256x256.png
+            sips -z 512 512   icons/icon.png --out icons/icon.iconset/icon_256x256@2x.png
+            sips -z 512 512   icons/icon.png --out icons/icon.iconset/icon_512x512.png
+            cp icons/icon.iconset/icon_512x512.png icons/icon.iconset/icon_512x512@2x.png
+            iconutil -c icns icons/icon.iconset -o icons/icon.icns
+          fi
+
+      - name: Build macOS (x64)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dmg zip --x64
+
+      - name: Upload artifacts (x64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: swordfish-mac-x64
+          path: |
+            dist/*.dmg
+            dist/*.zip

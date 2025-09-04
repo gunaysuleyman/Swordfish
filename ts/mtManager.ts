@@ -376,7 +376,10 @@ export class MTManager {
         let result: Language[] = [];
         for (let lang of langs) {
             try {
-                result.push(LanguageUtils.getLanguage(lang, 'en'));
+                const language: Language | undefined = LanguageUtils.getLanguage(lang, 'en');
+                if (language) {
+                    result.push(language);
+                }
             } catch (error) {
                 // ignore unsupported tags
                 // console.log('unsupported tag', lang);

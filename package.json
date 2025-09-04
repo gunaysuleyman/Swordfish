@@ -6,7 +6,10 @@
     "main": "js/Swordfish.js",
     "scripts": {
         "build": "tsc",
-        "start": "npm run build && electron ."
+        "start": "npm run build && electron .",
+        "dist:win": "npm run build && electron-builder --win",
+        "dist:win:portable": "npm run build && electron-builder --win portable",
+        "dist:mac": "npm run build && electron-builder --mac dmg"
     },
     "author": {
         "name": "Rodolfo M. Raya",
@@ -21,11 +24,59 @@
     },
     "devDependencies": {
         "electron": "^37.2.2",
+        "electron-builder": "^26.0.12",
+        "png-to-ico": "^3.0.1",
         "typescript": "^5.8.3"
     },
     "dependencies": {
         "mtengines": "^3.0.1",
-        "typesxml": "^1.7.0",
-        "typesbcp47": "^1.5.5"
+        "typesbcp47": "^1.5.5",
+        "typesxml": "^1.7.0"
+    },
+    "build": {
+        "asar": false,
+        "files": [
+            "js/**",
+            "html/**",
+            "css/**",
+            "fonts/**",
+            "icons/**",
+            "catalog/**",
+            "srx/**",
+            "xmlfilter/**",
+            "bin/**",
+            "conf/**",
+            "include/**",
+            "legal/**",
+            "lib/**",
+            "LICENSE",
+            "README.md"
+        ],
+        "win": {
+            "icon": "icons/icon.ico",
+            "signExts": [],
+            "forceCodeSigning": false,
+            "signAndEditExecutable": false,
+            "target": [
+                { "target": "nsis", "arch": ["x64"] },
+                { "target": "portable", "arch": ["x64"] }
+            ]
+        },
+        "mac": {
+            "icon": "icons/icon.icns",
+            "category": "public.app-category.productivity",
+            "target": [
+                { "target": "dmg", "arch": ["x64","arm64"] },
+                { "target": "zip", "arch": ["x64","arm64"] }
+            ],
+            "hardenedRuntime": false,
+            "gatekeeperAssess": false
+        },
+        "nsis": {
+            "oneClick": true,
+            "perMachine": true,
+            "allowElevation": true,
+            "deleteAppDataOnUninstall": false
+        }
     }
 }
