@@ -28,14 +28,32 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Install dependencies
-        run: npm install --no-audit --progress=false
+      - name: Versions / Env
+        run: |
+          set -x
+          sw_vers
+          uname -a
+          node -v
+          npm -v
+          java -version
+          javac -version
+          ant -version
+          echo "PWD=$(pwd)"
+          ls -la
 
-      - name: Build Java runtime via Ant
-        run: ant -noinput
+      - name: Install dependencies (npm ci)
+        run: |
+          set -euxo pipefail
+          npm ci --no-audit --progress=false --verbose | tee npm-ci.log
+
+      - name: Build Java runtime via Ant (verbose)
+        run: |
+          set -euxo pipefail
+          ant -noinput -verbose | tee ant.log
 
       - name: Ensure macOS icon (.icns)
         run: |
+          set -euxo pipefail
           if [ ! -f icons/icon.icns ]; then
             mkdir -p icons/icon.iconset
             sips -z 16 16     icons/icon.png --out icons/icon.iconset/icon_16x16.png
@@ -51,18 +69,38 @@ jobs:
             iconutil -c icns icons/icon.iconset -o icons/icon.icns
           fi
 
-      - name: Build macOS (arm64)
+      - name: Build macOS (arm64) with debug logs
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --mac dmg zip --arm64
+          ELECTRON_BUILDER_LOG: 'true'
+        run: |
+          set -euxo pipefail
+          mkdir -p dist/logs
+          npm run build --silent | tee dist/logs/tsc.log
+          npx electron-builder --mac dmg zip --arm64 --publish never --log-level debug | tee dist/logs/eb-arm64.log
+          ls -la dist || true
 
-      - name: Upload artifacts (arm64)
+      - name: Upload artifacts (arm64 binaries)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: swordfish-mac-arm64
           path: |
             dist/*.dmg
             dist/*.zip
+
+      - name: Upload logs (arm64)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-mac-arm64
+          path: |
+            npm-ci.log
+            ant.log
+            dist/logs/*.log
+            dist/builder-effective-config.yaml
+            dist/builder-debug.yml
+          if-no-files-found: ignore
 
   mac_x64:
     runs-on: macos-13
@@ -85,14 +123,32 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Install dependencies
-        run: npm install --no-audit --progress=false
+      - name: Versions / Env
+        run: |
+          set -x
+          sw_vers
+          uname -a
+          node -v
+          npm -v
+          java -version
+          javac -version
+          ant -version
+          echo "PWD=$(pwd)"
+          ls -la
 
-      - name: Build Java runtime via Ant
-        run: ant -noinput
+      - name: Install dependencies (npm ci)
+        run: |
+          set -euxo pipefail
+          npm ci --no-audit --progress=false --verbose | tee npm-ci.log
+
+      - name: Build Java runtime via Ant (verbose)
+        run: |
+          set -euxo pipefail
+          ant -noinput -verbose | tee ant.log
 
       - name: Ensure macOS icon (.icns)
         run: |
+          set -euxo pipefail
           if [ ! -f icons/icon.icns ]; then
             mkdir -p icons/icon.iconset
             sips -z 16 16     icons/icon.png --out icons/icon.iconset/icon_16x16.png
@@ -108,15 +164,35 @@ jobs:
             iconutil -c icns icons/icon.iconset -o icons/icon.icns
           fi
 
-      - name: Build macOS (x64)
+      - name: Build macOS (x64) with debug logs
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --mac dmg zip --x64
+          ELECTRON_BUILDER_LOG: 'true'
+        run: |
+          set -euxo pipefail
+          mkdir -p dist/logs
+          npm run build --silent | tee dist/logs/tsc.log
+          npx electron-builder --mac dmg zip --x64 --publish never --log-level debug | tee dist/logs/eb-x64.log
+          ls -la dist || true
 
-      - name: Upload artifacts (x64)
+      - name: Upload artifacts (x64 binaries)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: swordfish-mac-x64
           path: |
             dist/*.dmg
             dist/*.zip
+
+      - name: Upload logs (x64)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-mac-x64
+          path: |
+            npm-ci.log
+            ant.log
+            dist/logs/*.log
+            dist/builder-effective-config.yaml
+            dist/builder-debug.yml
+          if-no-files-found: ignore
