@@ -10,6 +10,7 @@
  *     Maxprograms - initial API and implementation
  *******************************************************************************/
 import { Catalog, ContentHandler, XMLAttribute, XMLElement } from "typesxml";
+import type { Grammar } from "typesxml";
 import { MTManager } from "./mtManager";
 
 export class MTContentHandler implements ContentHandler {
@@ -22,7 +23,8 @@ export class MTContentHandler implements ContentHandler {
     srcLang: string = '';
     tgtLang: string = '';
 
-    stack: Array<XMLElement>
+    stack: Array<XMLElement>;
+    private grammar: Grammar | undefined;
 
     constructor(mtManager: MTManager, project: string) {
         this.mtManager = mtManager;
@@ -46,8 +48,16 @@ export class MTContentHandler implements ContentHandler {
         // do nothing
     }
 
-    xmlDeclaration(version: string, encoding: string, standalone: string): void {
+    xmlDeclaration(version: string, encoding: string, standalone: string | undefined): void {
         // do nothing
+    }
+
+    getGrammar(): Grammar | undefined {
+        return this.grammar;
+    }
+
+    setGrammar(grammar: Grammar | undefined): void {
+        this.grammar = grammar;
     }
 
     startElement(name: string, atts: XMLAttribute[]): void {

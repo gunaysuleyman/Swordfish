@@ -73,3 +73,24 @@ Technical Support |  Peer support at [Groups.io](https://groups.io/g/maxprograms
 ```
 
 Compile once and then simply run `npm start` to start Swordfish.
+
+## Windows installer and portable executable
+
+The [electron-builder](https://www.electron.build/) configuration in `package.json` produces a self-contained Windows **x64** build: the jlink runtime from `ant` is bundled, so end users do not install Java separately.
+
+1. Install JDK 21, Apache Ant, and Node.js (see Requirements).
+2. Set `JAVA_HOME` to your JDK 21 installation.
+3. From the repository root, run `ant` so `bin/`, `lib/`, `conf/`, `include/`, `legal/`, and the `release` file exist.
+4. Run `npm install` (once).
+5. Run `npm run dist:win`.
+
+Artifacts are written to `dist-electron/`, typically:
+
+- **NSIS** setup program (optional install directory, desktop and Start menu shortcuts).
+- **Portable** executable (single-file portable app).
+
+For a quick unpacked folder without an installer, use `npm run pack` (still requires step 3 so `bin/` and `lib/` exist).
+
+Windows builds disable automatic code signing (`signAndEditExecutable` / `signDlls` and `CSC_IDENTITY_AUTO_DISCOVERY=false`) so packaging does not require the `winCodeSign` cache or symlink privileges on your machine. For a signed installer, configure a certificate under `build.win` and remove those overrides as needed.
+
+If you ever see 7-Zip errors extracting `winCodeSign` (symbolic link / “ayrıcalık” on Turkish Windows), either keep signing disabled as above, turn on **Developer Mode** (Settings → System → For developers), or run the build from an elevated prompt.

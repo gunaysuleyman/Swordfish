@@ -6,7 +6,10 @@
     "main": "js/Swordfish.js",
     "scripts": {
         "build": "tsc",
-        "start": "npm run build && electron ."
+        "start": "npm run build && electron .",
+        "predist:win": "node scripts/verify-windows-artifacts.js",
+        "pack": "npm run build && node scripts/verify-windows-artifacts.js && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --dir",
+        "dist:win": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win"
     },
     "author": {
         "name": "Rodolfo M. Raya",
@@ -20,12 +23,101 @@
         "url": "https://github.com/rmraya/Swordfish.git"
     },
     "devDependencies": {
+        "cross-env": "^10.1.0",
         "electron": "^37.2.2",
+        "electron-builder": "^26.8.1",
         "typescript": "^5.8.3"
     },
     "dependencies": {
         "mtengines": "^3.0.1",
-        "typesxml": "^1.7.0",
-        "typesbcp47": "^1.5.5"
+        "typesbcp47": "^1.5.5",
+        "typesxml": "^1.7.0"
+    },
+    "build": {
+        "appId": "com.maxprograms.swordfish",
+        "asar": false,
+        "directories": {
+            "output": "dist-electron"
+        },
+        "files": [
+            "package.json",
+            "js/**/*",
+            "html/**/*",
+            "css/**/*",
+            "catalog/**/*",
+            "fonts/**/*",
+            "icons/**/*",
+            "srx/**/*",
+            "xmlfilter/**/*",
+            "swordfish.pdf",
+            "node_modules/**/*",
+            {
+                "from": "bin",
+                "to": "bin",
+                "filter": [
+                    "**/*"
+                ]
+            },
+            {
+                "from": "lib",
+                "to": "lib",
+                "filter": [
+                    "**/*"
+                ]
+            },
+            {
+                "from": "conf",
+                "to": "conf",
+                "filter": [
+                    "**/*"
+                ]
+            },
+            {
+                "from": "include",
+                "to": "include",
+                "filter": [
+                    "**/*"
+                ]
+            },
+            {
+                "from": "legal",
+                "to": "legal",
+                "filter": [
+                    "**/*"
+                ]
+            },
+            {
+                "from": ".",
+                "filter": [
+                    "release"
+                ]
+            }
+        ],
+        "npmRebuild": false,
+        "win": {
+            "target": [
+                {
+                    "target": "nsis",
+                    "arch": [
+                        "x64"
+                    ]
+                },
+                {
+                    "target": "portable",
+                    "arch": [
+                        "x64"
+                    ]
+                }
+            ],
+            "icon": "icons/icon.png",
+            "signAndEditExecutable": false
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true,
+            "createDesktopShortcut": true,
+            "createStartMenuShortcut": true,
+            "shortcutName": "Swordfish"
+        }
     }
 }
