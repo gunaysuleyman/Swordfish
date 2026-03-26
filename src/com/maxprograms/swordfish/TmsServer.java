@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2007 - 2025 Maxprograms.
+ * Copyright (c) 2007-2026 Maxprograms.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 1.0
@@ -223,6 +223,9 @@ public class TmsServer implements HttpHandler {
 
 	public static JSONObject getPreferences() throws IOException, JSONException {
 		File preferences = new File(getWorkFolder(), "preferences.json");
+		if (!preferences.exists()) {
+			return new JSONObject();
+		}
 		return readJSON(preferences);
 	}
 

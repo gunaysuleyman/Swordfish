@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2007 - 2025 Maxprograms.
+ * Copyright (c) 2007-2026 Maxprograms.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 1.0
@@ -10,9 +10,11 @@
  *     Maxprograms - initial API and implementation
  *******************************************************************************/
 
-class TermsPanel {
+import { ipcRenderer } from "electron";
+import { Term } from "./term.js";
+import { TranslationView } from "./translation.js";
 
-    electron = require('electron');
+export class TermsPanel {
 
     container: HTMLDivElement;
     projectId: string;
@@ -41,6 +43,7 @@ class TermsPanel {
         toolbar.classList.add('toolbar');
         toolbar.classList.add('middle');
         toolbar.classList.add('roundedBottom');
+        toolbar.style.marginTop = '4px';
         this.container.appendChild(toolbar);
 
         let getTerms = document.createElement('a');
@@ -48,7 +51,7 @@ class TermsPanel {
             '<span class="tooltiptext topTooltip">Get Glossary Terms</span>';
         getTerms.className = 'tooltip topTooltip ';
         getTerms.addEventListener('click', () => {
-            this.electron.ipcRenderer.send('request-apply-terminology');
+            ipcRenderer.send('request-apply-terminology');
         });
         toolbar.appendChild(getTerms);
 
