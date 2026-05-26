@@ -13,9 +13,10 @@
 import { BrowserWindow, ClientRequest, IncomingMessage, IpcMainEvent, Menu, MenuItem, MessageBoxOptions, MessageBoxReturnValue, Notification, OpenDialogReturnValue, Rectangle, SaveDialogReturnValue, Size, app, clipboard, dialog, ipcMain, nativeTheme, net, screen, session, shell } from "electron";
 import { AnthropicTranslator, ChatGPTTranslator, GeminiTranslator, MTUtils, MistralTranslator } from "mtengines";
 import { ChildProcessWithoutNullStreams, execFileSync, spawn } from "node:child_process";
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { TMReader, TMReaderResult } from "sdltm";
 import { LanguageUtils } from "typesbcp47";
 import { XMLElement } from "typesxml";
@@ -58,6 +59,7 @@ export class Swordfish {
     static changeCaseWindow: BrowserWindow;
     static applyTmWindow: BrowserWindow;
     static notesWindow: BrowserWindow;
+    static contextWindow: BrowserWindow;
     static addNoteWindow: BrowserWindow;
     static reviewCommentsWindow: BrowserWindow;
     static addReplyWindow: BrowserWindow;
@@ -922,6 +924,15 @@ export class Swordfish {
                 Swordfish.notesWindow.close();
             }
         });
+        ipcMain.on('show-context', (event: IpcMainEvent, segment: FullId) => {
+            Swordfish.showContext(segment);
+        });
+        ipcMain.on('close-context', () => {
+            if (Swordfish.contextWindow && !Swordfish.contextWindow.isDestroyed()) {
+                Swordfish.contextWindow.close();
+                Swordfish.mainWindow.webContents.send('context-closed');
+            }
+        });
         ipcMain.on('show-add-note', (event: IpcMainEvent, segmentId: FullId) => {
             Swordfish.showAddNote(segmentId);
         });
@@ -1213,6 +1224,7 @@ export class Swordfish {
             new MenuItem({ type: 'separator' }),
             { label: 'Show/Hide Notes', accelerator: 'F2', click: () => { Swordfish.toggleNotes(); }, icon: join(app.getAppPath(), 'images', iconFolder, 'notes.png') },
             { label: 'Show/Hide Review Comments', accelerator: 'Alt+F6', click: () => { Swordfish.toggleReviewComments(); }, icon: join(app.getAppPath(), 'images', iconFolder, 'SVG_EDIT_COMMENT.png') },
+            { label: 'Show/Hide Context', accelerator: 'Alt+F3', click: () => { Swordfish.toggleContext(); }, icon: join(app.getAppPath(), 'images', iconFolder, 'contextInfo.png') },
             new MenuItem({ type: 'separator' }),
             { label: 'Close Selected Tab', accelerator: 'CmdOrCtrl+W', click: () => { Swordfish.closeSelectedTab(); } },
             new MenuItem({ type: 'separator' }),
@@ -2084,14 +2096,7 @@ export class Swordfish {
                             buttons: ['Yes', 'No']
                         }).then((selection: MessageBoxReturnValue) => {
                             if (selection.response === 0) {
-                                shell.openExternal('file://' + output).catch(() => {
-                                    shell.openPath(output).catch((reason: any) => {
-                                        if (reason instanceof Error) {
-                                            console.error(reason.message);
-                                        }
-                                        this.showMessage({ type: 'error', message: 'Unable to open translated file.' });
-                                    });
-                                });
+                                Swordfish.openFile(output, 'Unable to open translated file.');
                             }
                         });
                     } else {
@@ -2597,7 +2602,7 @@ export class Swordfish {
                 if (reason instanceof Error) {
                     console.error(reason.message);
                 }
-                this.showMessage({ type: 'error', message: 'Unable to open Swordfish User Guide.' });
+                Swordfish.showMessage({ type: 'error', message: 'Unable to open Swordfish User Guide.' });
             });
         });
     }
@@ -2808,7 +2813,7 @@ export class Swordfish {
             if (reason instanceof Error) {
                 console.error(reason.message);
             }
-            this.showMessage({ type: 'error', message: 'Unable to open release history.' });
+            Swordfish.showMessage({ type: 'error', message: 'Unable to open release history.' });
         });
     }
 
@@ -2817,7 +2822,41 @@ export class Swordfish {
             if (reason instanceof Error) {
                 console.error(reason.message);
             }
-            this.showMessage({ type: 'error', message: 'Unable to open support group page.' });
+            Swordfish.showMessage({ type: 'error', message: 'Unable to open support group page.' });
+        });
+    }
+
+    static openFile(path: string, message: string): void {
+        if (process.platform === 'linux') {
+            let segments: string[] = path.split('/').filter((segment: string) => {
+                return segment.length > 0;
+            });
+            let isHidden: boolean = segments.some((segment: string) => {
+                return segment.startsWith('.');
+            });
+            if (isHidden) {
+                let tempFolder: string = join(app.getPath('home'), 'tmp', 'swordfish');
+                if (!existsSync(tempFolder)) {
+                    mkdirSync(tempFolder, { recursive: true });
+                }
+                let tempFile: string = join(tempFolder, basename(path));
+                try {
+                    copyFileSync(path, tempFile);
+                    path = tempFile;
+                } catch (error) {
+                    console.error('Error copying file:', error);
+                    Swordfish.showMessage({ type: 'error', message: message });
+                    return;
+                }
+            }
+        }
+        shell.openExternal(pathToFileURL(path).href).catch(() => {
+            shell.openPath(path).catch((reason: any) => {
+                if (reason instanceof Error) {
+                    console.error(reason.message);
+                }
+                Swordfish.showMessage({ type: 'error', message: message });
+            });
         });
     }
 
@@ -3734,6 +3773,7 @@ export class Swordfish {
                         tagErrors: data.tagErrors,
                         spaceErrors: data.spaceErrors,
                         hasNotes: data.hasNotes,
+                        hasContext: data.hasContext,
                         hasMetadata: data.hasMetadata
                     });
                 } else {
@@ -3745,6 +3785,7 @@ export class Swordfish {
                         tagErrors: data.tagErrors,
                         spaceErrors: data.spaceErrors,
                         hasNotes: data.hasNotes,
+                        hasContext: data.hasContext,
                         hasMetadata: data.hasMetadata
                     });
                 }
@@ -3807,7 +3848,7 @@ export class Swordfish {
                     return;
                 }
                 if (data.matches.length > 0) {
-                    Swordfish.mainWindow.webContents.send('set-matches', { project: arg.project, matches: data.matches });
+                    Swordfish.mainWindow.webContents.send('set-matches', { currentId: { project: arg.project, file: arg.file, unit: arg.unit, segment: arg.segment }, matches: data.matches });
                 }
                 Swordfish.mainWindow.webContents.send('end-waiting');
             },
@@ -3962,7 +4003,7 @@ export class Swordfish {
                             Swordfish.mainWindow.webContents.send('set-status', '');
                             clearInterval(intervalObject);
                             Swordfish.mainWindow.webContents.send('reload-page', arg.project);
-                            Swordfish.showMessage({ type: 'info', message: 'Added translations to ' + Swordfish.currentStatus.translated + ' segments' });
+                            Swordfish.showMessage({ type: 'info', message: 'Applied translations to ' + Swordfish.currentStatus.translated + ' segments.\n\nAdded matches to ' + Swordfish.currentStatus.matched + ' segments' });
                             return;
                         } else if (Swordfish.currentStatus.progress === Swordfish.PROCESSING) {
                             // it's OK, keep waiting
@@ -4243,16 +4284,7 @@ export class Swordfish {
             let header: string = 'Machine translation errors - ' + new Date().toLocaleString();
             let content: string = [header, '', ...logEntries].join('\n');
             writeFileSync(filePath, content, { encoding: 'utf8' });
-            shell.openExternal('file://' + filePath).catch(() => {
-                shell.openPath(filePath).catch((reason: any) => {
-                    if (reason instanceof Error) {
-                        console.error(reason.message);
-                    } else {
-                        console.error(reason);
-                    }
-                    Swordfish.showMessage({ type: 'error', message: 'Unable to open MT error log.' });
-                });
-            });
+            Swordfish.openFile(filePath, 'Unable to open MT error log.');
         } catch (error: any) {
             if (error instanceof Error) {
                 console.error(error.message);
@@ -4991,14 +5023,7 @@ export class Swordfish {
                     Swordfish.showMessage({ type: 'error', message: data.reason });
                     return;
                 }
-                shell.openExternal('file://' + data.analysis).catch(() => {
-                    shell.openPath(data.analysis).catch((reason: any) => {
-                        if (reason instanceof Error) {
-                            console.error(reason.message);
-                        }
-                        this.showMessage({ type: 'error', message: 'Unable to open statistics.' });
-                    });
-                });
+                Swordfish.openFile(data.analysis, 'Unable to open statistics.');
             },
             (reason: string) => {
                 Swordfish.mainWindow.webContents.send('end-waiting');
@@ -5957,6 +5982,9 @@ export class Swordfish {
     static insertResponse(aiResponse: any): void {
         Swordfish.sendRequest('/projects/setTarget', aiResponse,
             (data: any) => {
+                data.file = aiResponse.file;
+                data.unit = aiResponse.unit;
+                data.segment = aiResponse.segment;
                 if (data.status === Swordfish.SUCCESS) {
                     Swordfish.mainWindow.webContents.send('set-target', data);
                 } else {
@@ -6051,14 +6079,7 @@ export class Swordfish {
                     Swordfish.showMessage({ type: 'error', message: data.reason });
                     return;
                 }
-                shell.openExternal('file://' + data.export).catch(() => {
-                    shell.openPath(data.export).catch((reason: any) => {
-                        if (reason instanceof Error) {
-                            console.error(reason.message);
-                        }
-                        this.showMessage({ type: 'error', message: 'Unable to open HTML.' });
-                    });
-                });
+                Swordfish.openFile(data.export, 'Unable to open HTML.');
             },
             (reason: string) => {
                 Swordfish.mainWindow.webContents.send('end-waiting');
@@ -6159,6 +6180,71 @@ export class Swordfish {
             return;
         }
         Swordfish.mainWindow.webContents.send('notes-requested');
+    }
+
+    static showContext(segment: FullId): void {
+        if (Swordfish.contextWindow && !Swordfish.contextWindow.isDestroyed() && Swordfish.contextWindow.isVisible()) {
+            Swordfish.getContext(segment);
+            return;
+        }
+        Swordfish.contextWindow = new BrowserWindow({
+            parent: Swordfish.mainWindow,
+            width: 350,
+            height: 250,
+            minimizable: false,
+            maximizable: false,
+            resizable: true,
+            show: false,
+            alwaysOnTop: true,
+            icon: this.iconPath,
+            webPreferences: {
+                nodeIntegration: true,
+                contextIsolation: false
+            }
+        });
+        Swordfish.contextWindow.setMenu(null);
+        let filePath: string = join(app.getAppPath(), 'html', Swordfish.currentPreferences.appLang, 'context.html');
+        let fileUrl: URL = new URL('file://' + filePath);
+        Swordfish.contextWindow.loadURL(fileUrl.href);
+        Swordfish.contextWindow.addListener('closed', () => {
+            try {
+                Swordfish.mainWindow?.focus();
+                Swordfish.mainWindow?.webContents.send('context-closed');
+            } catch (e) {
+                // ignore
+            }
+        });
+        Swordfish.contextWindow.once('ready-to-show', () => {
+            Swordfish.contextWindow.show();
+            Swordfish.getContext(segment);
+            Swordfish.mainWindow.webContents.send('context-requested');
+        });
+        Swordfish.setLocation(this.contextWindow, 'context.html');
+        Swordfish.monitorSize(this.contextWindow, 'context.html');
+    }
+
+    static getContext(segment: FullId) {
+        Swordfish.sendRequest('/projects/getContext', segment,
+            (data: any) => {
+                if (data.status === 'Success') {
+                    Swordfish.contextWindow.webContents.send('set-context', data.context);
+                } else {
+                    Swordfish.showMessage({ type: 'error', message: data.reason });
+                }
+            },
+            (reason: string) => {
+                Swordfish.showMessage({ type: 'error', message: reason });
+            }
+        );
+    }
+
+    static toggleContext(): void {
+        if (Swordfish.contextWindow && !Swordfish.contextWindow.isDestroyed() && Swordfish.contextWindow.isVisible()) {
+            Swordfish.contextWindow.close();
+            Swordfish.mainWindow.webContents.send('context-closed');
+            return;
+        }
+        Swordfish.mainWindow.webContents.send('context-requested');
     }
 
     static showNotes(segment: FullId): void {
@@ -6874,7 +6960,7 @@ export class Swordfish {
                     (data: any) => {
                         if (data.status === 'Success') {
                             Swordfish.getXMLFilters(event);
-                            this.showMessage({ type: 'info', message: 'Configuration file imported', parent: 'preferences' });
+                            Swordfish.showMessage({ type: 'info', message: 'Configuration file imported', parent: 'preferences' });
                         } else {
                             Swordfish.showMessage({ type: 'error', message: data.reason, parent: 'preferences' });
                         }
@@ -6923,7 +7009,7 @@ export class Swordfish {
                 Swordfish.sendRequest('/services/exportFilters', { path: app.getAppPath(), files: arg.files, folder: value.filePaths[0] },
                     (data: any) => {
                         if (data.status === 'Success') {
-                            this.showMessage({ type: 'info', message: 'Configuration files exported', parent: 'preferences' });
+                            Swordfish.showMessage({ type: 'info', message: 'Configuration files exported', parent: 'preferences' });
                         } else {
                             Swordfish.showMessage({ type: 'error', message: data.reason, parent: 'preferences' });
                         }
