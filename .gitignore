@@ -1,10 +1,12 @@
 .DS_Store
 .gradle/
 .settings/
-.vscode
+.vscode/
+.github/
 package-lock.json
 out/
 bin/
+build/
 conf/
 dist/
 include/

@@ -156,6 +156,13 @@ export class Swordfish {
             model: '',
             fixTags: false
         },
+        ollama: {
+            enabled: false,
+            url: 'http://localhost:11434',
+            model: '',
+            fixTags: false,
+            think: false
+        },
         modernmt: {
             enabled: false,
             apiKey: '',
@@ -232,14 +239,14 @@ export class Swordfish {
             mkdirSync(Swordfish.appHome, { recursive: true });
         }
 
-        this.ls = spawn(this.javapath, ['--module-path', 'lib', '-m', 'swordfish/com.maxprograms.swordfish.TmsServer', '-port', '8070'], { cwd: app.getAppPath(), windowsHide: true });
+        this.ls = spawn(this.javapath, ['-XX:+UseCompactObjectHeaders', '--enable-native-access=mapdb,org.xerial.sqlitejdbc', '--module-path', 'lib', '-m', 'swordfish/com.maxprograms.swordfish.TmsServer', '-port', '8070'], { cwd: app.getAppPath(), windowsHide: true });
         this.ls.stdout.on('data', (data) => {
             console.log(`stdout: ${data}`);
         });
         this.ls.stderr.on('data', (data) => {
             console.error(`stderr: ${data}`);
         });
-        execFileSync(this.javapath, ['--module-path', 'lib', '-m', 'swordfish/com.maxprograms.swordfish.CheckURL', 'http://localhost:8070/TMSServer'], { cwd: app.getAppPath(), windowsHide: true });
+        execFileSync(this.javapath, ['-XX:+UseCompactObjectHeaders', '--module-path', 'lib', '-m', 'swordfish/com.maxprograms.swordfish.CheckURL', 'http://localhost:8070/TMSServer'], { cwd: app.getAppPath(), windowsHide: true });
 
         this.loadDefaults();
         Swordfish.locations = new Locations(join(app.getPath('appData'), app.name, 'locations.json'));
@@ -270,10 +277,6 @@ export class Swordfish {
                 event.preventDefault();
                 this.stopServer();
             }
-        });
-
-        app.on('quit', () => {
-            app.quit();
         });
 
         app.on('window-all-closed', () => {
@@ -382,8 +385,11 @@ export class Swordfish {
             Swordfish.mainWindow.focus();
             Swordfish.mainWindow.webContents.send('open-segment', seg);
         });
-        ipcMain.on('go-to-same-source', (event: IpcMainEvent, currentSegment: FullId) => {
-            Swordfish.goToSameSource(currentSegment);
+        ipcMain.on('previous-same-source', (event: IpcMainEvent, currentSegment: FullId) => {
+            Swordfish.previousSameSource(currentSegment);
+        });
+        ipcMain.on('next-same-source', (event: IpcMainEvent, currentSegment: FullId) => {
+            Swordfish.nextSameSource(currentSegment);
         });
         ipcMain.on('get-project-param', (event: IpcMainEvent) => {
             Swordfish.projectParam ? event.sender.send('set-project', Swordfish.projectParam) : event.preventDefault();
@@ -907,7 +913,7 @@ export class Swordfish {
         ipcMain.on('close-change-case', () => {
             Swordfish.changeCaseWindow.close();
         });
-        ipcMain.on('change-case-to', (event: IpcMainEvent, arg: any) => {
+        ipcMain.on('change-case-to', (event: IpcMainEvent, arg: string) => {
             Swordfish.changeCaseTo(arg);
         });
         ipcMain.on('split-at', (event: IpcMainEvent, arg: any) => {
@@ -1017,7 +1023,6 @@ export class Swordfish {
             Swordfish.XSLTransformationWindow.close();
         });
         ipcMain.on('XSLTransform', (event: IpcMainEvent, arg: { xmlFile: string, xslFile: string, outputFile: string, openResult: boolean }) => {
-            console.log(JSON.stringify(arg));
             Swordfish.XSLTransformation(arg);
         });
         ipcMain.on('close-getting-started', () => {
@@ -1185,6 +1190,7 @@ export class Swordfish {
             { label: 'Edit Previous Segment', accelerator: 'PageUp', click: () => { Swordfish.mainWindow.webContents.send('previous-segment'); } },
             { label: 'Edit Next Segment', accelerator: 'PageDown', click: () => { Swordfish.mainWindow.webContents.send('next-segment'); } },
             { label: 'Go To Segment...', accelerator: 'CmdOrCtrl+G', click: () => { Swordfish.mainWindow.webContents.send('go-to'); }, icon: join(app.getAppPath(), 'images', iconFolder, 'goTo.png') },
+            { label: 'Go To Previous Segment With Same Source ', accelerator: 'CmdOrCtrl+Alt+G', click: () => { Swordfish.mainWindow.webContents.send('previous-same-source'); }, icon: join(app.getAppPath(), 'images', iconFolder, 'previousSource.png') },
             { label: 'Go To Next Segment With Same Source ', accelerator: 'CmdOrCtrl+Shift+G', click: () => { Swordfish.mainWindow.webContents.send('next-same-source'); }, icon: join(app.getAppPath(), 'images', iconFolder, 'goToSource.png') },
             new MenuItem({ type: 'separator' }),
             { label: 'Edit Source Text', accelerator: 'Alt+F2', click: () => { Swordfish.mainWindow.webContents.send('edit-source'); } },
@@ -1342,7 +1348,7 @@ export class Swordfish {
             { label: 'Merge With Next Segment', accelerator: 'CmdOrCtrl+J', click: () => { Swordfish.mainWindow.webContents.send('merge-next'); }, icon: join(app.getAppPath(), 'images', iconFolder, 'merge.png') },
             new MenuItem({ type: 'separator' }),
             { label: 'Copy Source to Target', accelerator: 'CmdOrCtrl+P', click: () => { Swordfish.mainWindow.webContents.send('copy-source'); } },
-            { label: 'Copy Sources to All Empty Targets', accelerator: 'CmdOrCtrl+Shift+P', click: () => { Swordfish.mainWindow.webContents.send('copy-all-sources'); } },
+            { label: 'Copy Sources to All Empty Targets', accelerator: 'CmdOrCtrl+Alt+P', click: () => { Swordfish.mainWindow.webContents.send('copy-all-sources'); } },
             { label: 'Pseudo-translate Untranslated Segments', click: () => { Swordfish.mainWindow.webContents.send('pseudo-translate'); } },
             new MenuItem({ type: 'separator' }),
             { label: 'XSL Transformation', click: () => { Swordfish.showXSLTransformation(); } }
@@ -1476,16 +1482,14 @@ export class Swordfish {
     stopServer(): void {
         let instance: Swordfish = this;
         Swordfish.sendRequest('/', { command: 'stop' },
-            (data: any) => {
-                if (data.status === 'OK') {
-                    instance.ls.kill();
-                    app.quit();
-                } else {
-                    Swordfish.showMessage({ type: 'error', message: data.reason });
-                }
+            () => {
+                instance.ls.kill();
+                app.quit();
             },
-            (reason: string) => {
-                Swordfish.showMessage({ type: 'error', message: reason });
+            () => {
+                // Java is already gone — kill the process and quit anyway
+                instance.ls.kill();
+                app.quit();
             }
         );
     }
@@ -1693,6 +1697,10 @@ export class Swordfish {
                 }
                 if (!json.hasOwnProperty('gemini')) {
                     json.gemini = { enabled: false, apiKey: '', model: 'gemini-2.5-flash', fixTags: false };
+                    needsSaving = true;
+                }
+                if (!json.hasOwnProperty('ollama')) {
+                    json.ollama = { enabled: false, url: 'http://localhost:11434', model: '', fixTags: false, think: false };
                     needsSaving = true;
                 }
                 if (!json.hasOwnProperty('appLang')) {
@@ -2144,9 +2152,9 @@ export class Swordfish {
     }
 
     static addFile(): void {
-        let extensions: string[] = ['inx', 'icml', 'idml', 'ditamap', 'dita', 'xml', 'html', 'htm', 'js', 'properties', 'json', 'mif', 'docx', 'xlsx', 'pptx',
-            'sxw', 'sxc', 'sxi', 'sxd', 'odt', 'ods', 'odp', 'odg', 'txt', 'po', 'pot', 'rc', 'resx', 'sdlxliff', 'srt', 'svg', 'sdlppx', 'ts', 'txml', 'vsdx',
-            'xlf', 'xliff', 'mqxliff', 'txlf'];
+        let extensions: string[] = ['inx', 'icml', 'idml', 'ditamap', 'dita', 'xml', 'html', 'htm', 'js', 'properties',
+            'json', 'md', 'mif', 'docx', 'xlsx', 'pptx', 'sxw', 'sxc', 'sxi', 'sxd', 'odt', 'ods', 'odp', 'odg', 'txt',
+            'po', 'pot', 'rc', 'resx', 'sdlxliff', 'srt', 'svg', 'sdlppx', 'ts', 'txml', 'vtt', 'vsdx', 'xlf', 'xliff', 'mqxliff', 'txlf'];
         let filters: any[] = [
             { name: 'Supported Files', extensions: extensions },
             { name: 'Any File', extensions: ['*'] }
@@ -2342,7 +2350,7 @@ export class Swordfish {
     }
 
     selectSourceFiles(event: IpcMainEvent): void {
-        let extensions: string[] = ['inx', 'icml', 'idml', 'ditamap', 'dita', 'xml', 'html', 'htm', 'js', 'properties', 'json', 'mif', 'docx', 'xlsx', 'pptx',
+        let extensions: string[] = ['inx', 'icml', 'idml', 'ditamap', 'dita', 'xml', 'html', 'htm', 'js', 'properties', 'json', 'md', 'mif', 'docx', 'xlsx', 'pptx',
             'sxw', 'sxc', 'sxi', 'sxd', 'odt', 'ods', 'odp', 'odg', 'txt', 'po', 'pot', 'rc', 'resx', 'sdlxliff', 'srt', 'svg', 'sdlppx', 'ts', 'txml', 'vsdx',
             'xlf', 'xliff', 'mqxliff', 'txlf'];
         let filters: any[] = [
@@ -2563,7 +2571,7 @@ export class Swordfish {
         Swordfish.mainWindow.webContents.send('view-glossaries');
     }
 
-    static sendRequest(url: string, params: any, success: Function, error: Function): void {
+    static sendRequest(url: string, params: any, success: (data: any) => void, error: (reason: string) => void): void {
         let options: any = {
             url: 'http://127.0.0.1:8070' + url,
             method: 'POST'
@@ -2572,6 +2580,9 @@ export class Swordfish {
         let responseData: string = '';
         request.setHeader('Content-Type', 'application/json');
         request.setHeader('Accept', 'application/json');
+        request.on('error', (e: Error) => {
+            error(e.message);
+        });
         request.on('response', (response: IncomingMessage) => {
             response.on('error', (e: Error) => {
                 error(e.message);
@@ -2583,8 +2594,8 @@ export class Swordfish {
                 try {
                     let json: any = JSON.parse(responseData);
                     success(json);
-                } catch (reason: any) {
-                    error(JSON.stringify(reason));
+                } catch (reason: unknown) {
+                    error((reason as Error).message ?? JSON.stringify(reason));
                 }
             });
             response.on('data', (chunk: Buffer) => {
@@ -2596,7 +2607,22 @@ export class Swordfish {
     }
 
     static showHelp(): void {
-        const path = join(app.getAppPath(), 'swordfish_' + Swordfish.currentPreferences.appLang + '.pdf');
+        let path = join(app.getAppPath(), 'swordfish_' + Swordfish.currentPreferences.appLang + '.pdf');
+        if (process.platform === 'linux' && path.startsWith('/opt')) {
+            let tempFolder: string = join(app.getPath('home'), 'tmp', 'swordfish');
+            if (!existsSync(tempFolder)) {
+                mkdirSync(tempFolder, { recursive: true });
+            }
+            let tempFile: string = join(tempFolder, basename(path));
+            try {
+                copyFileSync(path, tempFile);
+                path = tempFile;
+            } catch (error) {
+                console.error('Error copying file:', error);
+                Swordfish.showMessage({ type: 'error', message: 'Unable to open Swordfish User Guide.' });
+                return;
+            }
+        }
         shell.openExternal('file://' + path).catch(() => {
             shell.openPath(path).catch((reason: any) => {
                 if (reason instanceof Error) {
@@ -2638,6 +2664,9 @@ export class Swordfish {
         let title: string = '';
         switch (type) {
             case 'Swordfish':
+                licenseFile = 'Swordfish.txt';
+                title = 'Swordfish License';
+                break;
             case "OpenXLIFF":
             case "MTEngines":
             case "TypesBCP47":
@@ -3539,7 +3568,7 @@ export class Swordfish {
         dialog.showOpenDialog({
             properties: ['openFile'],
             filters: [
-                { name: 'TMX/TBX File', extensions: ['tmx', 'tbx'] },
+                { name: 'TMX/TBX/GlossML File', extensions: ['tmx', 'tbx', 'gls'] },
                 { name: 'Any File', extensions: ['*'] }
             ]
         }).then((value: OpenDialogReturnValue) => {
@@ -3774,7 +3803,8 @@ export class Swordfish {
                         spaceErrors: data.spaceErrors,
                         hasNotes: data.hasNotes,
                         hasContext: data.hasContext,
-                        hasMetadata: data.hasMetadata
+                        hasMetadata: data.hasMetadata,
+                        repeated: data.repeated
                     });
                 } else {
                     Swordfish.mainWindow.webContents.send('clear-errors', {
@@ -3786,7 +3816,8 @@ export class Swordfish {
                         spaceErrors: data.spaceErrors,
                         hasNotes: data.hasNotes,
                         hasContext: data.hasContext,
-                        hasMetadata: data.hasMetadata
+                        hasMetadata: data.hasMetadata,
+                        repeated: data.repeated
                     });
                 }
                 Swordfish.mainWindow.webContents.send('set-statistics', { project: arg.project, statistics: data.statistics });
@@ -5065,8 +5096,24 @@ export class Swordfish {
         Swordfish.setLocation(this.tagsWindow, 'tags.html');
     }
 
-    static goToSameSource(currentSegment: FullId): void {
-        Swordfish.sendRequest('/projects/getSameSource', { project: currentSegment.project, file: currentSegment.file, unit: currentSegment.unit, segment: currentSegment.segment }, (data: any) => {
+    static previousSameSource(currentSegment: FullId): void {
+        Swordfish.sendRequest('/projects/previousSameSource', { project: currentSegment.project, file: currentSegment.file, unit: currentSegment.unit, segment: currentSegment.segment }, (data: any) => {
+            if (data.status === Swordfish.SUCCESS) {
+                if (data.previous !== -1) {
+                    Swordfish.mainWindow.webContents.send('open-segment', data.previous);
+                } else {
+                    Swordfish.showMessage({ type: 'info', message: 'No more segments with the same source' });
+                }
+            } else {
+                Swordfish.showMessage({ type: 'error', message: data.reason });
+            }
+        }, (reason: string) => {
+            Swordfish.showMessage({ type: 'error', message: reason });
+        });
+    }
+
+    static nextSameSource(currentSegment: FullId): void {
+        Swordfish.sendRequest('/projects/nextSameSource', { project: currentSegment.project, file: currentSegment.file, unit: currentSegment.unit, segment: currentSegment.segment }, (data: any) => {
             if (data.status === Swordfish.SUCCESS) {
                 if (data.next !== -1) {
                     Swordfish.mainWindow.webContents.send('open-segment', data.next);
@@ -5962,21 +6009,24 @@ export class Swordfish {
     }
 
     static insertAiResponse(): void {
-        let clipboardText: string = clipboard.readText();
-        try {
-            let target: XMLElement = MTUtils.toXMLElement(clipboardText);
-            if (target.getName() === 'target') {
-                this.mainWindow.webContents.send('insert-ai-response', target.toString());
-            } else {
-                Swordfish.showMessage({ type: 'error', message: 'Invalid AI response: ' + clipboardText });
-                return;
+        clipboard.readText().then((clipboardText: string) => {
+            try {
+                let target: XMLElement = MTUtils.toXMLElement(clipboardText);
+                if (target.getName() === 'target') {
+                    this.mainWindow.webContents.send('insert-ai-response', target.toString());
+                } else {
+                    Swordfish.showMessage({ type: 'error', message: 'Invalid AI response: ' + clipboardText });
+                    return;
+                }
+            } catch (e: unknown) {
+                if (e instanceof Error) {
+                    Swordfish.showMessage({ type: 'error', message: 'Invalid AI response: ' + clipboardText });
+                    return;
+                }
             }
-        } catch (e) {
-            if (e instanceof Error) {
-                Swordfish.showMessage({ type: 'error', message: 'Invalid AI response: ' + clipboardText });
-                return;
-            }
-        }
+        }).catch((error: any) => {
+            Swordfish.showMessage({ type: 'error', message: 'Failed to read clipboard: ' + error });
+        });
     }
 
     static insertResponse(aiResponse: any): void {
@@ -5998,11 +6048,17 @@ export class Swordfish {
     }
 
     static fixTags(args: any): void {
-        if (!(Swordfish.currentPreferences.chatGpt.enabled || Swordfish.currentPreferences.anthropic.enabled || Swordfish.currentPreferences.mistral.enabled)) {
+        const aiEnabled: boolean = Swordfish.currentPreferences.chatGpt.enabled || Swordfish.currentPreferences.anthropic.enabled
+            || Swordfish.currentPreferences.mistral.enabled || Swordfish.currentPreferences.qwen.enabled
+            || Swordfish.currentPreferences.gemini.enabled || Swordfish.currentPreferences.ollama.enabled;
+        if (!aiEnabled) {
             Swordfish.showMessage({ type: 'error', message: 'No AI engine is currently enabled' });
             return;
         }
-        if (!(Swordfish.currentPreferences.chatGpt.fixTags || Swordfish.currentPreferences.anthropic.fixTags || Swordfish.currentPreferences.mistral.fixTags)) {
+        const aiFixTagsEnabled: boolean = Swordfish.currentPreferences.chatGpt.fixTags || Swordfish.currentPreferences.anthropic.fixTags
+            || Swordfish.currentPreferences.mistral.fixTags || Swordfish.currentPreferences.qwen.fixTags
+            || Swordfish.currentPreferences.gemini.fixTags || Swordfish.currentPreferences.ollama.fixTags;
+        if (!aiFixTagsEnabled) {
             Swordfish.showMessage({ type: 'error', message: 'No AI engine is currently configured to fix tags' });
             return;
         }
@@ -6044,7 +6100,10 @@ export class Swordfish {
     }
 
     static fixMatch(match: Match): void {
-        if (!(Swordfish.currentPreferences.chatGpt.enabled || Swordfish.currentPreferences.anthropic.enabled || Swordfish.currentPreferences.mistral.enabled)) {
+        const aiEnabled: boolean = Swordfish.currentPreferences.chatGpt.enabled || Swordfish.currentPreferences.anthropic.enabled
+            || Swordfish.currentPreferences.mistral.enabled || Swordfish.currentPreferences.qwen.enabled
+            || Swordfish.currentPreferences.gemini.enabled || Swordfish.currentPreferences.ollama.enabled;
+        if (!aiEnabled) {
             Swordfish.showMessage({ type: 'error', message: 'No AI engine is currently enabled' });
             return;
         }
@@ -6121,7 +6180,7 @@ export class Swordfish {
         Swordfish.setLocation(this.changeCaseWindow, 'changeCase.html');
     }
 
-    static changeCaseTo(arg: any): void {
+    static changeCaseTo(arg: string): void {
         Swordfish.mainWindow.webContents.send('case-changed', arg);
         this.changeCaseWindow.close();
     }

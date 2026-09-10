@@ -1,7 +1,7 @@
 {
     "name": "swordfish",
     "productName": "Swordfish",
-    "version": "5.22.0",
+    "version": "5.27.0",
     "description": "Swordfish Translation Editor",
     "main": "js/Swordfish.js",
     "type": "module",
@@ -25,15 +25,15 @@
     },
     "devDependencies": {
         "cross-env": "^10.1.0",
-        "electron": "^42.0.1",
+        "electron": "^44.1.1",
         "electron-builder": "^26.8.1",
         "typescript": "^6.0.3"
     },
     "dependencies": {
-        "mtengines": "^4.12.0",
-        "sdltm": "^2.4.0",
-        "typesbcp47": "^1.23.0",
-        "typesxml": "^2.1.0"
+        "mtengines": "^4.15.0",
+        "sdltm": "^2.5.3",
+        "typesbcp47": "^1.24.5",
+        "typesxml": "^2.5.0"
     },
     "build": {
         "appId": "com.maxprograms.swordfish",

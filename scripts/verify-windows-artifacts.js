@@ -1,6 +1,6 @@
 /**
  * Ensures jlink output exists before electron-builder packs the app.
- * Run: ant (JDK 21) from project root to create bin/ and lib/.
+ * Run: gradle (JDK 21) from project root to create bin/ and lib/.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -16,13 +16,13 @@ const releaseFile = path.join(root, "release");
 
 if (!fs.existsSync(libDir) || (!fs.existsSync(javaWin) && !fs.existsSync(javaUnix))) {
     console.error(
-        "Missing Java runtime bundle. From the project root, with JDK 21 and JAVA_HOME set, run: ant"
+        "Missing Java runtime bundle. From the project root, with JDK 21 and JAVA_HOME set, run: gradle"
     );
     console.error("Expected: bin/java(.exe) and lib/ (jlink output).");
     process.exit(1);
 }
 
 if (!fs.existsSync(releaseFile)) {
-    console.error('Missing jlink metadata file "release" in project root. Run `ant` to completion.');
+    console.error('Missing jlink metadata file "release" in project root. Run `gradle` to completion.');
     process.exit(1);
 }
